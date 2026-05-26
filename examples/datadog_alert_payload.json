@@ -1,0 +1,14 @@
+{
+  "alert_id":     "superset-33304-demo",
+  "monitor_name": "Superset · Swagger OpenAPI broken behind route prefix",
+  "service":      "superset-web",
+  "env":          "production",
+  "priority":     "P2",
+  "event_type":   "triggered",
+  "snapshot":     "https://github.com/apache/superset/issues/33304",
+  "link":         "https://github.com/apache/superset/issues/33304",
+  "tags":         "service:superset-web,env:production,team:platform,github_issue:33304",
+  "metric_value": "18",
+  "message":      "Apache Superset issue #33304: Swagger UI fails when SUPERSET_APP_ROOT is set to /prefix. /prefix/swagger/v1 loads, but the UI requests /api/v1/_openapi instead of /prefix/api/v1/_openapi, causing the OpenAPI spec request to fail.",
+  "suspected_change": "Route-prefix support does not appear to be applied to the Swagger/OpenAPI config URL. Reproduce with SUPERSET_APP_ROOT=/prefix and visit /prefix/swagger/v1."
+}

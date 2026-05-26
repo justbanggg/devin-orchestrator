@@ -1,0 +1,64 @@
+[
+  {
+    "name": "Devin Orchestrator — success rate below 90%",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:devin.runs.total{service:devin-orchestrator,status:succeeded}.as_count() / sum:devin.runs.total{service:devin-orchestrator,!status:queued,!status:running}.as_count() < 0.9",
+    "message": "Devin orchestrator success rate has dropped below 90% over the last 15 minutes.\n\nIf the recursive demo monitor is wired, this fires its webhook back at the orchestrator → Devin investigates Devin.\n\n@webhook-devin-orchestrator",
+    "tags": ["service:devin-orchestrator", "env:demo", "tier:slo"],
+    "options": {"thresholds": {"critical": 0.9}, "include_tags": true, "evaluation_delay": 60, "require_full_window": false, "renotify_interval": 0}
+  },
+
+  {
+    "name": "Devin Orchestrator — out-of-credits failures",
+    "type": "query alert",
+    "query": "sum(last_30m):sum:devin.status_detail.total{service:devin-orchestrator,status_detail:out_of_credits}.as_count() > 0",
+    "message": "Devin sessions are failing with `out_of_credits`. Top up ACUs at app.devin.ai → Billing, or raise the per-session DEVIN_MAX_ACU ceiling.\n\n@slack-platform-ops",
+    "tags": ["service:devin-orchestrator", "tier:cost"],
+    "options": {"thresholds": {"critical": 0}, "include_tags": true, "require_full_window": false}
+  },
+
+  {
+    "name": "Devin Orchestrator — time-to-PR p95 > 30 min",
+    "type": "query alert",
+    "query": "avg(last_1h):p95:devin.time_to_pr_seconds{service:devin-orchestrator} > 1800",
+    "message": "Devin's p95 time-to-PR has exceeded 30 minutes. Possible causes: Devin platform slowdown, large CVE remediation, transitive-dep conflicts. Check APM traces and the session list in app.devin.ai.",
+    "tags": ["service:devin-orchestrator", "tier:slo"],
+    "options": {"thresholds": {"critical": 1800, "warning": 900}, "include_tags": true, "require_full_window": false}
+  },
+
+  {
+    "name": "Devin Orchestrator — webhook signature failures",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:devin.webhook.total{service:devin-orchestrator,result:invalid_signature}.as_count() > 5",
+    "message": "More than 5 invalid-signature webhook attempts in 15 minutes — possible misconfiguration or attempted spoofing. Verify GITHUB_WEBHOOK_SECRET matches both the .env value and the configured value at github.com webhook UI / Datadog webhook integration.\n\n@security-on-call",
+    "tags": ["service:devin-orchestrator", "tier:security"],
+    "options": {"thresholds": {"critical": 5, "warning": 1}, "include_tags": true}
+  },
+
+  {
+    "name": "Devin Orchestrator — bootstrap unhealthy",
+    "type": "service check",
+    "query": "\"devin_orchestrator.bootstrap\".over(\"service:devin-orchestrator\").last(3).count_by_status()",
+    "message": "Bootstrap reports unhealthy — one of the org primitives (playbooks, knowledge, secret) is missing or failed to create. Run `curl -X POST http://localhost:8080/api/bootstrap` to retry.",
+    "tags": ["service:devin-orchestrator", "tier:operational"],
+    "options": {"thresholds": {"critical": 2, "warning": 1, "ok": 1}, "include_tags": true}
+  },
+
+  {
+    "name": "Devin Orchestrator — Devin API errors",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:devin.api_calls.total{service:devin-orchestrator,outcome:error}.as_count() > 5",
+    "message": "More than 5 Devin v3 API errors in 15 minutes. Check the failing endpoint in the dashboard (Devin API errors by endpoint widget) and inspect the orchestrator logs for the error response body.",
+    "tags": ["service:devin-orchestrator", "tier:dependency"],
+    "options": {"thresholds": {"critical": 5, "warning": 1}, "include_tags": true}
+  },
+
+  {
+    "name": "Devin Orchestrator — insights cache stale",
+    "type": "query alert",
+    "query": "avg(last_10m):max:devin.insights_cache_age_seconds{service:devin-orchestrator} > 300",
+    "message": "The cached Devin /consumption + /sessions/insights data is older than 5 minutes — the background refresh loop has stalled or Devin's analytics endpoints are unavailable. Dashboard insights tile will show stale data.",
+    "tags": ["service:devin-orchestrator", "tier:dependency"],
+    "options": {"thresholds": {"critical": 300, "warning": 120}, "include_tags": true}
+  }
+]

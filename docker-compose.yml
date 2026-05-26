@@ -1,0 +1,113 @@
+# docker-compose for local development & demos.
+#
+#   docker compose up --build
+#
+# Bring up Datadog observability (DD_API_KEY required):
+#   docker compose --profile datadog up --build
+#
+# Bring up ngrok tunnel for inbound GitHub / Datadog webhooks:
+#   docker compose --profile tunnel up
+#
+# Bring up everything (Datadog + ngrok + orchestrator):
+#   docker compose --profile datadog --profile tunnel up --build
+
+services:
+  orchestrator:
+    build: .
+    image: devin-orchestrator:latest
+    container_name: devin-orchestrator
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      DB_PATH: /data/orchestrator.db
+      SUPERSET_CHECKOUT: /workspace/superset
+      # Wire ddtrace to the Datadog Agent sidecar (no-op if dd-agent isn't
+      # running — ddtrace silently buffers).
+      DD_AGENT_HOST: dd-agent
+      DD_TRACE_AGENT_PORT: "8126"
+      DD_DOGSTATSD_HOST: dd-agent
+      DD_DOGSTATSD_PORT: "8125"
+    volumes:
+      - ./data:/data
+      - ./workspace:/workspace:ro
+    labels:
+      # Datadog Agent auto-discovery: tells the agent to scrape our
+      # /metrics endpoint as OpenMetrics, tag logs with service +
+      # source, and unify everything under the `devin-orchestrator`
+      # service in Datadog APM.
+      com.datadoghq.tags.service: "devin-orchestrator"
+      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.version: "0.2.0"
+      com.datadoghq.ad.logs: '[{"source":"python","service":"devin-orchestrator"}]'
+      com.datadoghq.ad.check_names: '["openmetrics"]'
+      com.datadoghq.ad.init_configs: '[{}]'
+      com.datadoghq.ad.instances: |
+        [{
+          "openmetrics_endpoint": "http://%%host%%:8080/metrics",
+          "namespace": "devin",
+          "metrics": [
+            {"devin_runs_total": "runs.total"},
+            {"devin_runs_in_flight": "runs.in_flight"},
+            {"devin_session_duration_seconds": "session.duration"},
+            {"devin_findings_total": "findings.total"},
+            {"devin_acus_total": "acus.total"},
+            {"devin_prs_total": "prs.total"},
+            {"devin_status_detail_total": "status_detail.total"},
+            {"devin_time_to_pr_seconds": "time_to_pr_seconds"},
+            {"devin_findings_pending": "findings_pending"},
+            {"devin_dedupe_total": "dedupe.total"},
+            {"devin_scanner_pass_seconds": "scanner_pass_seconds"},
+            {"devin_scanner_findings_count": "scanner_findings_count"},
+            {"devin_webhook_total": "webhook.total"},
+            {"devin_webhook_latency_seconds": "webhook_latency_seconds"},
+            {"devin_api_latency_seconds": "api_latency_seconds"},
+            {"devin_api_calls_total": "api_calls.total"},
+            {"devin_github_api_latency_seconds": "github_api_latency_seconds"},
+            {"devin_insights_refresh_seconds": "insights_refresh_seconds"},
+            {"devin_insights_cache_age_seconds": "insights_cache_age_seconds"},
+            {"devin_bootstrap_status": "bootstrap_status"},
+            {"devin_bootstrap_resource_count": "bootstrap_resource_count"},
+            {"devin_session_acus": "session_acus"}
+          ]
+        }]
+    restart: unless-stopped
+
+  # Datadog Agent — picks up logs, metrics, traces from the orchestrator
+  # and ships them to Datadog SaaS. Brought up only when you pass
+  # `--profile datadog`. Requires DD_API_KEY in your shell or .env.
+  dd-agent:
+    image: gcr.io/datadoghq/agent:7
+    profiles: ["datadog"]
+    container_name: devin-dd-agent
+    environment:
+      DD_API_KEY: ${DD_API_KEY:-}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_HOSTNAME: devin-orchestrator-dev
+      DD_TAGS: "service:devin-orchestrator env:demo deployment:local"
+      DD_APM_ENABLED: "true"
+      DD_APM_NON_LOCAL_TRAFFIC: "true"
+      DD_LOGS_ENABLED: "true"
+      DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL: "true"
+      DD_CONTAINER_EXCLUDE: "name:devin-dd-agent"
+      DD_PROCESS_AGENT_ENABLED: "true"
+      DD_DOGSTATSD_NON_LOCAL_TRAFFIC: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc/:/host/proc/:ro
+      - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+    depends_on:
+      - orchestrator
+    restart: unless-stopped
+
+  # Optional: ngrok tunnel for live GitHub / Datadog webhook demos.
+  ngrok:
+    image: ngrok/ngrok:latest
+    profiles: ["tunnel"]
+    command: http orchestrator:8080
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "4040:4040"
+    depends_on:
+      - orchestrator

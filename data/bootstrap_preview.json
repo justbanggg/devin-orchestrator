@@ -1,0 +1,17 @@
+{
+  "playbooks": {
+    "Devin Orchestrator \u2014 CVE bump": "playbook-d11974043ed54c26bc921b0179dedce6",
+    "Devin Orchestrator \u2014 Ruff fix": "playbook-062646e774e148ecb7639c54b1fe058b",
+    "Devin Orchestrator \u2014 Incident triage": "playbook-2fe502d7b4e64d35bebe25aec8b498aa",
+    "Devin Orchestrator \u2014 Incident triage v2": "playbook-51f5e8fd95a34f32bab759e2046e92d2"
+  },
+  "knowledge": {
+    "Superset review conventions": "note-f8b2c047dd164063b9b1d23b39544d56",
+    "Superset test commands": "note-c9164d61620946db8c97ad970485640e",
+    "Superset architecture map": "note-ffdab49bc36a49718120b50096e4cf11",
+    "Datadog monitor context": "note-2bf3b622eee843d3a4251a5bfee95f68"
+  },
+  "secrets": {
+    "orchestrator_github_token": "secret-98f9cb0890504899be7076da20d0ebed"
+  }
+}

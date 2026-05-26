@@ -1,0 +1,277 @@
+{
+  "title": "Devin Orchestrator",
+  "description": "End-to-end observability for the orchestrator. Three rows: outcome KPIs, pipeline health, dependency health. Import: Dashboards → New Dashboard → Import dashboard JSON.",
+  "layout_type": "ordered",
+  "widgets": [
+    {
+      "definition": {
+        "type": "note",
+        "content": "**Outcome metrics** — is the system doing its job?",
+        "background_color": "purple",
+        "font_size": "16",
+        "text_align": "left"
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Runs in flight",
+        "requests": [{"q": "max:devin.runs.in_flight{service:devin-orchestrator}", "aggregator": "last"}],
+        "autoscale": true,
+        "precision": 0
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "PRs opened (24h)",
+        "requests": [{"q": "sum:devin.prs.total{service:devin-orchestrator}.as_count()", "aggregator": "sum"}],
+        "precision": 0
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "ACUs consumed (24h)",
+        "requests": [{"q": "sum:devin.acus.total{service:devin-orchestrator}.as_count()", "aggregator": "sum"}],
+        "precision": 1
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Success rate (24h)",
+        "requests": [{
+          "q": "sum:devin.runs.total{service:devin-orchestrator,status:succeeded}.as_count() / sum:devin.runs.total{service:devin-orchestrator,!status:queued,!status:running}.as_count() * 100",
+          "aggregator": "last"
+        }],
+        "precision": 1,
+        "custom_unit": "%"
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Queue depth (pending)",
+        "requests": [{"q": "max:devin.findings_pending{service:devin-orchestrator}", "aggregator": "last"}],
+        "precision": 0
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Bootstrap healthy",
+        "requests": [{
+          "q": "min:devin.bootstrap_status{service:devin-orchestrator}",
+          "aggregator": "last",
+          "conditional_formats": [
+            {"comparator": "=", "value": 1, "palette": "white_on_green"},
+            {"comparator": "<", "value": 1, "palette": "white_on_red"}
+          ]
+        }],
+        "precision": 0
+      }
+    },
+
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Runs by status (terminal)",
+        "requests": [{
+          "q": "sum:devin.runs.total{service:devin-orchestrator} by {status}.as_count()",
+          "display_type": "bars"
+        }],
+        "show_legend": true
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "ACUs consumed by finding type",
+        "requests": [{
+          "q": "sum:devin.acus.total{service:devin-orchestrator} by {finding_type}.as_count()",
+          "display_type": "area"
+        }]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Time-to-PR (end-to-end, p50/p95)",
+        "requests": [
+          {"q": "p50:devin.time_to_pr_seconds{service:devin-orchestrator}", "display_type": "line"},
+          {"q": "p95:devin.time_to_pr_seconds{service:devin-orchestrator}", "display_type": "line"}
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Session duration (p50/p95)",
+        "requests": [
+          {"q": "p50:devin.session.duration{service:devin-orchestrator}", "display_type": "line"},
+          {"q": "p95:devin.session.duration{service:devin-orchestrator}", "display_type": "line"}
+        ]
+      }
+    },
+
+    {
+      "definition": {
+        "type": "note",
+        "content": "**Pipeline health** — how is work flowing?",
+        "background_color": "blue",
+        "font_size": "16",
+        "text_align": "left"
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "Findings by source",
+        "requests": [{"q": "top(sum:devin.findings.total{service:devin-orchestrator} by {source}.as_count(), 10, 'sum', 'desc')"}]
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "Terminal status_detail breakdown",
+        "requests": [{"q": "top(sum:devin.status_detail.total{service:devin-orchestrator} by {status_detail}.as_count(), 10, 'sum', 'desc')"}]
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "PRs by playbook",
+        "requests": [{"q": "top(sum:devin.prs.total{service:devin-orchestrator} by {playbook_id}.as_count(), 10, 'sum', 'desc')"}]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Webhook ingest by endpoint + result",
+        "requests": [{
+          "q": "sum:devin.webhook.total{service:devin-orchestrator} by {endpoint,result}.as_count()",
+          "display_type": "bars"
+        }],
+        "show_legend": true
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Scanner pass duration",
+        "requests": [
+          {"q": "p50:devin.scanner_pass_seconds{service:devin-orchestrator}", "display_type": "line"},
+          {"q": "p95:devin.scanner_pass_seconds{service:devin-orchestrator}", "display_type": "line"}
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Findings discovered per scan",
+        "requests": [{
+          "q": "sum:devin.scanner_findings_count{service:devin-orchestrator} by {kind}",
+          "display_type": "bars"
+        }],
+        "show_legend": true
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Dedupe rate (deduped findings / total findings)",
+        "requests": [{
+          "q": "sum:devin.dedupe.total{service:devin-orchestrator}.as_count() / sum:devin.findings.total{service:devin-orchestrator}.as_count() * 100",
+          "display_type": "line"
+        }]
+      }
+    },
+
+    {
+      "definition": {
+        "type": "note",
+        "content": "**Dependency health** — are the things we depend on healthy?",
+        "background_color": "yellow",
+        "font_size": "16",
+        "text_align": "left"
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Devin API latency (p95) by endpoint",
+        "requests": [{
+          "q": "p95:devin.api_latency_seconds{service:devin-orchestrator} by {endpoint}",
+          "display_type": "line"
+        }],
+        "show_legend": true
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Devin API errors by endpoint",
+        "requests": [{
+          "q": "sum:devin.api_calls.total{service:devin-orchestrator,outcome:error} by {endpoint}.as_count()",
+          "display_type": "bars"
+        }],
+        "show_legend": true
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "GitHub API latency (p95) by endpoint",
+        "requests": [{
+          "q": "p95:devin.github_api_latency_seconds{service:devin-orchestrator} by {endpoint}",
+          "display_type": "line"
+        }],
+        "show_legend": true
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Insights cache age (s)",
+        "requests": [{
+          "q": "max:devin.insights_cache_age_seconds{service:devin-orchestrator}",
+          "aggregator": "last",
+          "conditional_formats": [
+            {"comparator": "<", "value": 120, "palette": "white_on_green"},
+            {"comparator": ">=", "value": 120, "palette": "white_on_yellow"},
+            {"comparator": ">=", "value": 600, "palette": "white_on_red"}
+          ]
+        }],
+        "precision": 0
+      }
+    },
+    {
+      "definition": {
+        "type": "trace_service",
+        "title": "APM: orchestrator service",
+        "service": "devin-orchestrator",
+        "env": "demo",
+        "span_name": "fastapi.request"
+      }
+    },
+    {
+      "definition": {
+        "type": "log_stream",
+        "title": "Events — orchestrator log stream",
+        "query": "service:devin-orchestrator",
+        "columns": ["timestamp", "level", "message", "run_id", "status"],
+        "show_date_column": true,
+        "show_message_column": true,
+        "message_display": "expanded-md"
+      }
+    },
+    {
+      "definition": {
+        "type": "event_stream",
+        "title": "Datadog events stream (Devin lifecycle)",
+        "query": "tags:service:devin-orchestrator"
+      }
+    }
+  ]
+}

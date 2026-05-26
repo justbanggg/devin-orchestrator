@@ -1,0 +1,14 @@
+{
+  "name": "Superset — Swagger OpenAPI broken behind route prefix",
+  "type": "query alert",
+  "query": "max(last_1m):max:devin.demo.trigger{service:superset-web,env:production} > 0.5",
+  "message": "Apache Superset issue #33304: Swagger UI fails when `SUPERSET_APP_ROOT=/prefix`. `/prefix/swagger/v1` loads, but the UI requests `/api/v1/_openapi` instead of `/prefix/api/v1/_openapi`, so the OpenAPI spec request fails.\n\nReproduce: set `SUPERSET_APP_ROOT=/prefix`, then visit `/prefix/swagger/v1`.\n\nUpstream issue: https://github.com/apache/superset/issues/33304\n\n@webhook-devin-orchestrator",
+  "tags": ["service:superset-web", "env:production", "tier:demo", "github_issue:33304"],
+  "options": {
+    "thresholds": {"critical": 0.5},
+    "include_tags": true,
+    "require_full_window": false,
+    "notify_no_data": false,
+    "renotify_interval": 0
+  }
+}
